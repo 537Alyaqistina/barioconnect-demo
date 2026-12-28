@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BarioConnect — Three.js + GLTFLoader Open 3D GIS Viewer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0b1320; color: #f1f5f9; overflow: hidden; }
+    #hud {
+      position: fixed; top: 12px; left: 12px; z-index: 10; max-width: 340px;
+      background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px; padding: 12px 14px; font-size: 12px; line-height: 1.45;
+      backdrop-filter: blur(8px);
+    }
+    #hud h1 { font-size: 14px; font-weight: 700; margin-bottom: 4px; color: #f8fafc; }
+    #hud .muted { color: #94a3b8; }
+    #hud label { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 8px; }
+    #hud input[type="range"] { width: 130px; }
+    #hud select, #hud input[type="file"] { width: 100%; margin-top: 6px; font-size: 12px; background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 5px; }
+    #status { margin-top: 8px; color: #6ee7b7; }
+    .cam-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .cam-btn { background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 4px 8px; font-size: 11px; cursor: pointer; }
+    .cam-btn:hover { border-color: #14b8a6; }
+    #canvas-wrap { width: 100vw; height: 100vh; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <h1>BarioConnect — Three.js Digital Twin</h1>
+    <div class="muted">Real AWS Terrarium DEM + Sentinel-2 (2024) + OSM v0.6. Serve via <code>python3 -m http.server</code> from <code>bario_3d_gis/</code>.</div>
+    <div class="cam-row">
+      <button id="btnTop" class="cam-btn" type="button">Top View (N ↑)</button>
+      <button id="btnValleyTop" class="cam-btn" type="button">Valley Top</button>
+      <button id="btnOblique" class="cam-btn" type="button">3D Oblique</button>
+    </div>
+    <label>
+      <span>Vertical Exaggeration</span>
+      <input id="exag" type="range" min="1.0" max="3.5" step="0.1" value="1.8" />
+    </label>
+    <div style="margin-top:10px; border-top:1px solid #334155; padding-top:8px;">
+      <strong>Mount Local Drone Photogrammetry (.glb)</strong>
+      <div class="muted">Allowed only where <code>consent_status === "elder_approved"</code>:</div>
+      <select id="slotSelect"></select>
+      <input id="glbInput" type="file" accept=".glb,.gltf" />
+      <div id="status">Loaded procedural placeholders.</div>
+    </div>
+  </div>
+  <div id="canvas-wrap"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const statusEl = document.getElementById('status');
+    const slotSelect = document.getElementById('slotSelect');
+
+    // Load exported local GIS assets from ../data/
+    const [dem, buildings, network, gov] = await Promise.all([
+      fetch('../data/bario_dem_grid.json').then(r => r.json()),
+      fetch('../data/bario_osm_buildings.geojson').then(r => r.json()),
+      fetch('../data/bario_osm_network.geojson').then(r => r.json()),
+      fetch('../data/bario_landmarks_and_governance.geojson').then(r => r.json()),
+    ]);
+
+    const [LON_MIN, LAT_MIN, LON_MAX, LAT_MAX] = dem.bbox;
+    const LAT_C = (LAT_MIN + LAT_MAX) * 0.5;
+    const M_PER_LAT = 110574.0;
+    const M_PER_LON = 111320.0 * Math.cos(LAT_C * Math.PI / 180.0);
+    const SPAN_X_M = (LON_MAX - LON_MIN) * M_PER_LON;
+    const SPAN_Z_M = (LAT_MAX - LAT_MIN) * M_PER_LAT;
+    const WORLD_W = 1000.0;
+    const WORLD_H = WORLD_W * (SPAN_Z_M / SPAN_X_M);
+    const UNIT_PER_M = WORLD_W / SPAN_X_M;
+    const BASE_ELEV = Math.floor(dem.min_m - 5);
+    let EXAG = 1.8;
+
+    const llToXZ = (lat, lon) => [
+      ((lon - LON_MIN) / (LON_MAX - LON_MIN) - 0.5) * WORLD_W,
+      ((LAT_MAX - lat) / (LAT_MAX - LAT_MIN) - 0.5) * WORLD_H,
+    ];
+    const sampleElev = (lat, lon) => {
+      const fx = Math.max(0, Math.min(dem.cols - 1.001, (lon - LON_MIN) / (LON_MAX - LON_MIN) * (dem.cols - 1)));
+      const fy = Math.max(0, Math.min(dem.rows - 1.001, (LAT_MAX - lat) / (LAT_MAX - LAT_MIN) * (dem.rows - 1)));
+      const x0 = Math.floor(fx), y0 = Math.floor(fy), dx = fx - x0, dy = fy - y0;
+      const g = (r, c) => dem.elev_m[r * dem.cols + c];
+      return (g(y0, x0) * (1 - dx) + g(y0, x0 + 1) * dx) * (1 - dy) + (g(y0 + 1, x0) * (1 - dx) + g(y0 + 1, x0 + 1) * dx) * dy;
+    };
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1320);
+    scene.fog = new THREE.FogExp2(0x0b1320, 0.00045);
+
+    const isObliqueParam = new URLSearchParams(window.location.search).get('view') === '3d';
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 2, 5000);
+    camera.position.set(...(isObliqueParam ? [-480, 440, 560] : [0, 1280, 22]));
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.getElementById('canvas-wrap').appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 12, 0);
+    controls.update();
+
+    document.getElementById('btnTop').addEventListener('click', () => {
+      camera.position.set(0, 1280, 22);
+      controls.target.set(0, 12, 0);
+      controls.update();
+    });
+    document.getElementById('btnValleyTop').addEventListener('click', () => {
+      const [vx, vz] = llToXZ(3.7395, 115.4735);
+      camera.position.set(vx, 480, vz + 14);
+      controls.target.set(vx, 12, vz);
+      controls.update();
+    });
+    document.getElementById('btnOblique').addEventListener('click', () => {
+      camera.position.set(-480, 440, 560);
+      controls.target.set(0, 10, 0);
+      controls.update();
+    });
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.85));
+    const sun = new THREE.DirectionalLight(0xfff7ed, 1.25);
+    sun.position.set(-450, 580, -250);
+    scene.add(sun);
+
+    // 1. Terrain mesh UV-mapped with Sentinel-2 Cloudless 2024
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    const geo = new THREE.PlaneGeometry(WORLD_W, WORLD_H, dem.cols - 1, dem.rows - 1);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      pos.setY(i, (dem.elev_m[i] - BASE_ELEV) * UNIT_PER_M);
+    }
+    geo.computeVertexNormals();
+
+    const s2Tex = new THREE.TextureLoader().load('../data/bario_sentinel2_cloudless.jpg');
+    s2Tex.colorSpace = THREE.SRGBColorSpace;
+    const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: s2Tex, roughness: 0.94 }));
+    rootGroup.add(terrain);
+
+    // 2. OSM extruded buildings
+    const bMat = new THREE.MeshStandardMaterial({ color: 0xe3c7a2, roughness: 0.8 });
+    for (const f of buildings.features) {
+      const ring = f.geometry.coordinates[0];
+      if (ring.length < 4) continue;
+      const shape = new THREE.Shape();
+      ring.forEach(([lon, lat], idx) => {
+        const [x, z] = llToXZ(lat, lon);
+        if (idx === 0) shape.moveTo(x, -z); else shape.lineTo(x, -z);
+      });
+      const h = Math.max(0.8, (f.properties.height_m || 4.2) * UNIT_PER_M * 2.5);
+      const ext = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+      ext.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(ext, bMat);
+      m.position.y = (f.properties.ele_m - BASE_ELEV) * UNIT_PER_M - 0.1;
+      rootGroup.add(m);
+    }
+
+    // 3. Roads, Bario Airport runway & Sungai Dappur river
+    for (const f of network.features) {
+      const k = f.properties.kind;
+      const pts = f.geometry.coordinates.map(([lon, lat, ele]) => {
+        const [x, z] = llToXZ(lat, lon);
+        return new THREE.Vector3(x, (ele - BASE_ELEV) * UNIT_PER_M + 0.6, z);
+      });
+      const color = k === 'waterway' ? 0x22d3ee : (k === 'aeroway' ? 0xe2e8f0 : 0xfde68a);
+      rootGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color })));
+    }
+
+    // 4. Governance layers: Elder-approved photogrammetry slots vs. generalized sacred polygons
+    const slotAnchors = new Map();
+    const gltfLoader = new GLTFLoader();
+
+    for (const f of gov.features) {
+      const p = f.properties;
+      if (p.layer === 'approved_photogrammetry') {
+        const [lon, lat, ele] = f.geometry.coordinates;
+        const [x, z] = llToXZ(lat, lon);
+        const anchor = new THREE.Group();
+        anchor.position.set(x, (ele - BASE_ELEV) * UNIT_PER_M, z);
+        const pad = new THREE.Mesh(
+          new THREE.CylinderGeometry(10, 11, 1.4, 24),
+          new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x064e3b })
+        );
+        const marker = new THREE.Mesh(
+          new THREE.BoxGeometry(8, 5, 6),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+        );
+        marker.position.y = 3.2;
+        marker.name = 'placeholder';
+        anchor.add(pad, marker);
+        rootGroup.add(anchor);
+        slotAnchors.set(p.id, { anchor, props: p });
+
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `Approved: ${p.short_label}`;
+        slotSelect.appendChild(opt);
+      } else if (p.layer === 'sacred_generalized_polygon') {
+        const ring = f.geometry.coordinates[0];
+        const shape = new THREE.Shape();
+        ring.forEach(([lon, lat], idx) => {
+          const [x, z] = llToXZ(lat, lon);
+          if (idx === 0) shape.moveTo(x, -z); else shape.lineTo(x, -z);
+        });
+        const g = new THREE.ShapeGeometry(shape);
+        g.rotateX(-Math.PI / 2);
+        const avgE = ring.reduce((a, [lon, lat]) => a + sampleElev(lat, lon), 0) / ring.length;
+        const poly = new THREE.Mesh(
+          g,
+          new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+        );
+        poly.position.y = (avgE - BASE_ELEV) * UNIT_PER_M + 3.0;
+        rootGroup.add(poly);
+
+        const blockedOpt = document.createElement('option');
+        blockedOpt.value = p.id;
+        blockedOpt.textContent = `Protected (Blocked): ${p.short_label}`;
+        slotSelect.appendChild(blockedOpt);
+      } else if (p.layer === 'proposed_access_node') {
+        const [lon, lat, ele] = f.geometry.coordinates;
+        const [x, z] = llToXZ(lat, lon);
+        const pin = new THREE.Mesh(
+          new THREE.SphereGeometry(2.8, 12, 12),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e })
+        );
+        pin.position.set(x, (ele - BASE_ELEV) * UNIT_PER_M + 8.0, z);
+        rootGroup.add(pin);
+      }
+    }
+
+    rootGroup.scale.y = EXAG;
+    document.getElementById('exag').addEventListener('input', (e) => {
+      EXAG = parseFloat(e.target.value);
+      rootGroup.scale.y = EXAG;
+    });
+
+    // Strict consent gate for loading local drone photogrammetry .glb/.gltf models
+    document.getElementById('glbInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const targetId = slotSelect.value;
+      const entry = slotAnchors.get(targetId);
+      if (!entry || entry.props.consent_status !== 'elder_approved') {
+        statusEl.style.color = '#fbbf24';
+        statusEl.textContent = 'Blocked: Drone photogrammetry .glb uploads require consent_status === "elder_approved".';
+        e.target.value = '';
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      gltfLoader.load(url, (gltf) => {
+        const ph = entry.anchor.getObjectByName('placeholder');
+        if (ph) ph.visible = false;
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const scale = 18.0 / Math.max(size.x, size.y, size.z, 0.001);
+        model.scale.setScalar(scale);
+        model.position.y = 1.0;
+        entry.anchor.add(model);
+        URL.revokeObjectURL(url);
+        statusEl.style.color = '#6ee7b7';
+        statusEl.textContent = `Mounted ${file.name} on ${entry.props.short_label}.`;
+      }, undefined, (err) => {
+        URL.revokeObjectURL(url);
+        statusEl.style.color = '#f87171';
+        statusEl.textContent = 'GLB load error: ' + err.message;
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
