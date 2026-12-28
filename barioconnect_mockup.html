@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bario Connect — Rural Hub</title>
+<style>
+  :root{
+    --cream:#f7f2e8; --paper:#fffdf8; --ink:#28321f; --muted:#7d8a72;
+    --green:#2f7d4f; --green-dark:#1e5a37; --green-soft:#e4f0e6;
+    --orange:#d97a1e; --red:#c14f2b; --teal:#2c6e63; --gold:#e5a53a;
+    --line:#e7e0d0; --shadow:0 2px 10px rgba(50,45,25,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,'Segoe UI',Roboto,sans-serif}
+  body{background:#ece5d4;color:var(--ink);max-width:430px;margin:0 auto;min-height:100vh;box-shadow:0 0 40px rgba(0,0,0,.12)}
+  .btn{border:none;border-radius:12px;padding:12px;font-size:15px;font-weight:700;cursor:pointer;width:100%}
+  .btn-green{background:var(--green);color:#fff}
+  .btn-soft{background:var(--green-soft);color:var(--green-dark);font-size:13px;padding:10px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px;margin:0 12px 12px}
+  .muted{color:var(--muted);font-size:12.5px;line-height:1.5}
+  h3{font-size:15.5px}
+  /* ---------- SPLASH / LOGIN ---------- */
+  #splash{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;height:100vh;background:var(--cream);z-index:99;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:32px;text-align:center}
+  #splash .logo{display:flex;align-items:center;gap:10px;margin-bottom:28px}
+  #splash .mark{width:44px;height:44px;border-radius:50%;background:conic-gradient(from 20deg,var(--red),var(--gold),var(--green),var(--red));position:relative}
+  #splash .mark::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--cream)}
+  #splash .logo b{font-size:20px;color:var(--green-dark);text-align:left;line-height:1.05}
+  #splash h1{font-size:40px;color:#a8641f;font-weight:800;line-height:1.05;letter-spacing:-.5px}
+  #splash .sub{font-size:16px;color:var(--muted);margin:6px 0 26px}
+  #splash input{width:100%;max-width:300px;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px 12px 40px;font-size:14px;background:#fff;margin-bottom:14px}
+  #splash .usericon{position:relative}
+  #splash .usericon::before{content:"👤";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.5;z-index:1}
+  #splash .foot{font-size:11px;color:var(--muted);margin-top:18px}
+  /* ---------- HEADER ---------- */
+  header{background:var(--cream);padding:14px 14px 8px;position:sticky;top:0;z-index:10;border-bottom:1px solid var(--line)}
+  header .row{display:flex;align-items:center;gap:10px}
+  header .mark{width:36px;height:36px;border-radius:50%;background:conic-gradient(from 20deg,var(--red),var(--gold),var(--green),var(--red));position:relative;flex:none}
+  header .mark::after{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--cream)}
+  header h1{font-size:17px;color:var(--green-dark)}
+  header .tagline{font-size:10.5px;color:var(--muted)}
+  .pill{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:12px;margin-top:6px}
+  .pill.on{background:var(--green-soft);color:var(--green-dark)}
+  .pill.off{background:#fbe4dc;color:var(--red)}
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .statusrow{display:flex;justify-content:space-between;align-items:center}
+  /* ---------- BOTTOM TABS ---------- */
+  nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:var(--paper);border-top:1px solid var(--line);display:flex;z-index:10;padding:6px 4px calc(8px + env(safe-area-inset-bottom))}
+  nav button{flex:1;background:none;border:none;font-size:9.5px;color:var(--muted);cursor:pointer;padding:4px 0}
+  nav button .ic{font-size:19px;display:block;margin-bottom:2px;filter:grayscale(1);opacity:.55}
+  nav button.active{color:var(--green-dark);font-weight:700}
+  nav button.active .ic{filter:none;opacity:1}
+  main{padding:12px 0 86px;background:var(--cream);min-height:100vh}
+  section.screen{display:none}
+  section.screen.active{display:block}
+  .backrow{display:flex;align-items:center;gap:8px;padding:4px 14px 8px}
+  .backrow b{font-size:16px}
+  /* ---------- HOME ---------- */
+  .welcome{background:linear-gradient(135deg,#eef4ea,#f7f2e8);border:1px solid var(--line);border-radius:16px;margin:0 12px 12px;padding:14px;box-shadow:var(--shadow)}
+  .welcome h2{font-size:17px;color:var(--green-dark);margin:2px 0}
+  .quickrow{display:flex;gap:8px;margin-top:10px}
+  .quickrow div{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px;text-align:center;font-size:9.5px;color:var(--muted);font-weight:600}
+  .quickrow .ic{font-size:15px;display:block;margin-bottom:2px}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 12px 12px}
+  .tile{border-radius:16px;padding:14px;color:#fff;cursor:pointer;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:var(--shadow);transition:transform .12s}
+  .tile:active{transform:scale(.97)}
+  .tile .ic{font-size:24px;margin-bottom:auto}
+  .tile b{font-size:14px;display:block}
+  .tile small{font-size:9.5px;opacity:.85}
+  .t-green{background:linear-gradient(150deg,#3c9463,#2f7d4f)}
+  .t-orange{background:linear-gradient(150deg,#e5922f,#d97a1e)}
+  .t-red{background:linear-gradient(150deg,#d0663c,#c14f2b)}
+  .t-teal{background:linear-gradient(150deg,#3a8577,#2c6e63)}
+  .dotspage{display:flex;gap:5px;justify-content:center;margin:0 0 12px}
+  .dotspage span{width:6px;height:6px;border-radius:50%;background:#d5cdbc}
+  .dotspage span.on{background:var(--green)}
+  /* ---------- ALERTS ---------- */
+  .alertrow{display:flex;align-items:center;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:0 12px 8px;padding:11px 12px;font-size:13px;font-weight:600;cursor:pointer}
+  .alertrow .chev{margin-left:auto;color:var(--muted)}
+  /* ---------- GIS MAP ---------- */
+  .mapwrap{position:relative;margin:0 12px 12px;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}
+  .mapwrap iframe{width:100%;height:250px;border:0;display:block;filter:saturate(.9)}
+  .node_overlay{position:absolute;inset:0;pointer-events:none}
+  .nodelabel{position:absolute;font-size:9px;font-weight:700;color:#fff;background:rgba(20,45,25,.75);padding:2px 6px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-130%)}
+  .nodedot{position:absolute;width:11px;height:11px;border-radius:50%;background:#8be38b;border:2px solid #fff;box-shadow:0 0 8px #6de06d;transform:translate(-50%,-50%)}
+  .nodedot.warn{background:#ffcf5e;box-shadow:0 0 8px #ffb84e}
+  .nodedot.down{background:#ff8a7a;box-shadow:0 0 8px #ff6a55}
+  /* ---------- NODE ROWS ---------- */
+  .nrow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff}
+  .nrow .top{display:flex;justify-content:space-between;font-size:13px}
+  .nrow .stat{font-size:11px;font-weight:800}
+  .nrow .stat.ok{color:var(--green)}.nrow .stat.warn{color:var(--orange)}.nrow .stat.down{color:var(--red)}
+  .wave{display:flex;align-items:flex-end;gap:2px;height:26px;margin-top:8px}
+  .wave span{flex:1;background:var(--green);border-radius:2px;opacity:.75}
+  .nrow.down .wave span{background:var(--red)}
+  /* ---------- RADIO & CHAT ---------- */
+  .radiocard{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 12px 12px;box-shadow:var(--shadow)}
+  .radiohead{display:flex;align-items:center;gap:10px}
+  .avatar{width:38px;height:38px;border-radius:50%;background:var(--green-soft);display:flex;align-items:center;justify-content:center;font-size:18px;flex:none;position:relative}
+  .avatar::after{content:"";position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:#4caf50;border:2px solid #fff}
+  .playwave{display:flex;align-items:center;gap:12px;margin:12px 0 8px}
+  .bigplay{width:52px;height:52px;border-radius:50%;background:var(--green);color:#fff;border:none;font-size:20px;cursor:pointer;flex:none}
+  .waveform{display:flex;align-items:center;gap:2px;height:36px;flex:1}
+  .waveform span{flex:1;background:#bcd9c3;border-radius:2px;height:40%}
+  .waveform span.hot{background:var(--green);height:85%}
+  .liverow{display:flex;justify-content:space-between;font-size:11px;font-weight:800}
+  .liverow .live{color:var(--red)}
+  .heritagebar{display:flex;align-items:center;gap:10px;background:var(--green);color:#fff;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px}
+  .heritagebar button{margin-left:auto;background:none;border:none;color:#fff;font-size:16px;cursor:pointer}
+  .chatrow{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+  .chatrow .who b{font-size:13px}
+  .chatrow .who small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+  .voicerow{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .minwave{display:flex;align-items:center;gap:2px;height:20px;flex:1}
+  .minwave span{flex:1;background:#bcd9c3;border-radius:2px;height:50%}
+  .playbtn{background:var(--green);color:#fff;border:none;border-radius:16px;padding:6px 16px;font-size:12.5px;font-weight:700;cursor:pointer}
+  .tabsmini{display:flex;gap:14px;font-size:13px;font-weight:700;margin:12px 0 4px}
+  .tabsmini .on{color:var(--green-dark);border-bottom:2px solid var(--green);padding-bottom:3px}
+  .tabsmini .off{color:var(--muted)}
+  /* ---------- OPTIMIZER ---------- */
+  .gauge{position:relative;width:150px;height:88px;margin:10px auto 4px;overflow:hidden}
+  .gauge .semi{width:150px;height:150px;border-radius:50%;background:conic-gradient(from 270deg at 50% 100%,var(--green) 0 65%,#e4ddcb 65% 100%);clip-path:inset(0 0 62% 0)}
+  .gauge .val{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:2px}
+  .gauge .val b{font-size:26px;color:var(--green-dark)}
+  .gauge .val small{font-size:10px;color:var(--muted);font-weight:700}
+  .center{text-align:center}
+  .pbar{height:22px;border-radius:7px;margin:7px 0;position:relative;overflow:hidden;background:#eee6d4;font-size:11px;font-weight:800;color:#fff}
+  .pbar i{position:absolute;inset:0 auto 0 0;display:flex;align-items:center;padding-left:9px;font-style:normal;white-space:nowrap}
+  .pbar span{position:absolute;right:9px;top:0;line-height:22px;color:var(--muted);font-style:normal}
+  .b-green{background:linear-gradient(90deg,#3c9463,#2f7d4f)}.b-blue{background:linear-gradient(90deg,#5a8fd0,#3e6fb0)}
+  .b-gold{background:linear-gradient(90deg,#e5a53a,#cf8f22)}.b-slate{background:linear-gradient(90deg,#5a6b7d,#445466)}
+  .vouch{display:flex;align-items:center;gap:10px;margin-top:12px}
+  .switch{width:46px;height:26px;border-radius:14px;background:var(--green);position:relative;cursor:pointer;flex:none}
+  .switch::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+  .switch.off{background:#c9c2b0}.switch.off::after{right:auto;left:3px}
+  .twobtn{display:flex;gap:10px;margin-top:12px}
+  .twobtn div{flex:1;border-radius:12px;padding:10px;font-size:10.5px;font-weight:800}
+  .twobtn .crit{background:#fbe4dc;color:var(--red)}
+  .twobtn .sync{background:var(--green-soft);color:var(--green-dark)}
+  .slider{width:100%;accent-color:var(--green);margin:6px 0}
+  /* ---------- LANGUAGE ---------- */
+  .wordcard{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 12px 12px;box-shadow:var(--shadow)}
+  .wordcard .kicker{font-size:12px;color:var(--gold);font-weight:800}
+  .wordcard .big{display:flex;align-items:center;justify-content:space-between;margin:6px 0}
+  .wordcard .big b{font-size:28px;color:var(--ink)}
+  .wordcard .phon{font-size:14px;color:var(--muted)}
+  .speaker{width:44px;height:44px;border-radius:12px;background:var(--green-soft);border:none;font-size:20px;cursor:pointer;color:var(--green-dark)}
+  .catchip{display:inline-block;background:#f3ecdd;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;color:#8a6d3b;margin:4px 0 10px}
+  .speakby{display:flex;gap:8px;align-items:center;border:1.5px solid var(--green);border-radius:12px;padding:9px 12px;font-size:12.5px;font-weight:700;color:var(--green-dark);cursor:pointer}
+  .lessonrow{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px;background:#fff;cursor:pointer}
+  .lessonrow b{font-size:13.5px}
+  .lessonrow small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+  .progress{height:6px;background:#eee6d4;border-radius:4px;margin-top:8px}
+  .progress i{display:block;height:100%;background:var(--green);border-radius:4px}
+  /* ---------- HERITAGE ---------- */
+  .herotoggle{display:flex;justify-content:center;gap:0;background:#e7dfcd;border-radius:20px;margin:10px auto 0;width:max-content;padding:3px}
+  .herotoggle button{border:none;background:none;padding:7px 16px;border-radius:17px;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer}
+  .herotoggle button.on{background:var(--green);color:#fff}
+  .heroscene{position:relative;height:170px;border-radius:14px;overflow:hidden;margin:10px 0;background:linear-gradient(180deg,#bfe0e8 0%,#cfe6c8 45%,#8fbf6e 46%,#6fa14e 100%)}
+  .heroscene .hill{position:absolute;border-radius:50% 50% 0 0}
+  .sovcap{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.92);border-radius:10px;padding:5px 9px;font-size:9.5px;font-weight:800;color:var(--green-dark);text-align:right}
+  .toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:22px;font-size:13px;opacity:0;transition:.3s;z-index:50;max-width:88%;text-align:center}
+  .toast.show{opacity:.96}
+  .footnote{text-align:center;font-size:10.5px;color:var(--muted);padding:8px 0 14px}
+  .footnote span{text-decoration:underline;cursor:pointer}
+</style>
+</head>
+<body>
+
+<!-- ================= SPLASH / LOGIN ================= -->
+<div id="splash">
+  <div class="logo"><div class="mark"></div><b>Bario<br>Connect</b></div>
+  <h1>Tabi Madting</h1>
+  <div class="sub">Welcome</div>
+  <div class="usericon"><input id="uname" placeholder="Your name (optional)"></div>
+  <button class="btn btn-green" style="max-width:300px" onclick="enterApp()">Enter App</button>
+  <div class="foot">Elder-aware low-bandwidth mode · data stays local</div>
+</div>
+
+<!-- ================= HEADER ================= -->
+<header>
+  <div class="row">
+    <div class="mark"></div>
+    <div>
+      <h1>Bario Connect</h1>
+      <div class="tagline">Kelabit Highlands Rural Hub · Radio Bario</div>
+    </div>
+  </div>
+  <div class="statusrow">
+    <span class="pill on" id="netpill"><span class="dot"></span> Online Full Mode · Low Data (24 kbps)</span>
+    <span style="font-size:13px" id="netIco">📶</span>
+  </div>
+</header>
+
+<main>
+
+<!-- ================= HOME ================= -->
+<section class="screen active" id="home">
+  <div class="welcome">
+    <div style="font-size:11px;color:var(--gold);font-weight:700" id="greetKicker">Pa'an to doo rur · Good day,</div>
+    <h2 id="welcomeName">Welcome back to Bario Connect</h2>
+    <div class="muted">Radio Bario is live · morning broadcast window (06:30–08:30)</div>
+    <div class="quickrow">
+      <div onclick="go('radio')"><span class="ic">📻</span>Radio Bario<br>Live Now</div>
+      <div onclick="go('saver')"><span class="ic">📊</span>Bandwidth<br>Optimizer</div>
+      <div onclick="go('telemetry')"><span class="ic">🛰️</span>Telemetry<br>1 Node Critical</div>
+    </div>
+  </div>
+  <div class="dotspage"><span class="on"></span><span></span><span></span><span></span></div>
+  <div class="tiles">
+    <div class="tile t-green" onclick="go('telemetry')">
+      <span class="ic">🛰️</span>
+      <b>GIS Node Telemetry</b>
+      <small>Live network health &amp; advocacy data</small>
+    </div>
+    <div class="tile t-orange" onclick="go('radio')">
+      <span class="ic">📡</span>
+      <b>Radio &amp; Chat</b>
+      <small>Low-bitrate stream · voice notes</small>
+    </div>
+    <div class="tile t-red" onclick="go('language')">
+      <span class="ic">🗣️</span>
+      <b>Kelabit Language Centre</b>
+      <small>Word of the day · lessons &amp; idioms</small>
+    </div>
+    <div class="tile t-teal" onclick="go('heritage')">
+      <span class="ic">🏞️</span>
+      <b>3D Heritage Twin</b>
+      <small>Elder-gated cultural archive</small>
+    </div>
+  </div>
+  <div class="alertrow" onclick="toast('Telecentre Alert: Pa Dalih node critical — technician dispatched (mock)')">
+    🔔 Telecentre Alert <span class="chev">›</span>
+  </div>
+  <div class="alertrow" onclick="go('saver')">
+    🌾 Paddy Smallholders Group — market update queued <span class="chev">›</span>
+  </div>
+</section>
+
+<!-- ================= RADIO & COMMUNITY CHAT ================= -->
+<section class="screen" id="radio">
+  <div class="backrow"><span onclick="go('home')" style="cursor:pointer">‹</span><b>Radio &amp; Community Chat</b></div>
+  <div class="radiocard">
+    <div class="radiohead">
+      <div class="avatar">🎙️</div>
+      <div><b style="font-size:14px">Radio Bario Live</b><div class="muted">Low-Bitrate 24 kbps · Youth Proxy pair on air</div></div>
+      <span style="margin-left:auto;font-size:18px">🔊</span>
+    </div>
+    <div class="playwave">
+      <button class="bigplay" id="playBtn" onclick="togglePlay()">▶</button>
+      <div class="waveform paused" id="waveform">
+        <span class="hot"></span><span class="hot"></span><span class="hot"></span><span class="hot"></span><span class="hot"></span><span></span><span></span><span class="hot"></span><span class="hot"></span><span></span><span></span><span></span><span class="hot"></span><span></span><span></span><span class="hot"></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+    <div class="liverow"><span class="live">● LIVE · 06:45</span><span>01:00</span></div>
+    <div class="heritagebar">
+      <span>📻 <b>Heritage Broadcast</b> — Elder stories · -90 kbps cached</span>
+      <button onclick="toast('Heritage segment cached for offline listening (2.1 KB)')">⏸</button>
+    </div>
+    <div class="tabsmini"><span class="on">Moderate Active</span><span class="off">Community</span></div>
+    <div class="chatrow">
+      <div class="avatar">👴</div>
+      <div class="who">
+        <b>Elder Matthew K. · Voice Note 0:42</b>
+        <small>Notice on Pa' Lungan bridge repair</small>
+        <div class="voicerow">
+          <div class="minwave"><span></span><span></span><span style="height:90%"></span><span></span><span></span><span style="height:85%"></span><span></span><span></span><span></span><span style="height:80%"></span><span></span><span></span></div>
+          <button class="playbtn" onclick="toast('▶ Playing Elder voice note (queued 40 KB)')">▶ Play</button>
+        </div>
+      </div>
+    </div>
+    <div class="chatrow" style="border:none">
+      <div class="avatar">🌱</div>
+      <div class="who">
+        <b>Youth Proxy Aina · 0:18</b>
+        <small>Adan rice price update queued for evening window</small>
+        <div class="voicerow">
+          <div class="minwave"><span></span><span style="height:80%"></span><span></span><span></span><span style="height:85%"></span><span></span><span></span><span></span><span></span></div>
+          <button class="playbtn" onclick="toast('▶ Playing youth voice note')">▶ Play</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="alertrow" onclick="toast('Telecentre Alert: firmware update 12:00 PM — mock')">🔔 Telecentre Alert <span class="chev">›</span></div>
+  <div class="alertrow" onclick="toast('Paddy Smallholders Group — 3 new messages (mock)">🌾 Paddy Smallholders Group <span class="chev">›</span></div>
+  <div class="card">
+    <h3>📮 Submit a News Tip</h3>
+    <p class="muted">Replaces verbal handoffs to the station manager. Tips are queued into the Bandwidth Scheduler.</p>
+    <select id="tipCat" style="width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px;font-size:13px;margin:6px 0">
+      <option value="1">Tier 1 — Weather / Road / Emergency</option>
+      <option value="2">Tier 2 — Village / Farming &amp; Market</option>
+      <option value="3">Tier 3 — Cultural story / Heritage</option>
+    </select>
+    <textarea id="tipText" rows="2" placeholder="Your tip…" style="width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px;font-size:13px;margin-bottom:8px"></textarea>
+    <button class="btn btn-green" onclick="submitTip()">Queue Tip</button>
+    <div id="tipLog" style="margin-top:8px"></div>
+  </div>
+</section>
+
+<!-- ================= BANDWIDTH OPTIMIZER ================= -->
+<section class="screen" id="saver">
+  <div class="backrow"><span onclick="go('home')" style="cursor:pointer">‹</span><b>Bandwidth Optimizer</b></div>
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="width:34px;height:34px;border-radius:50%;background:var(--green-soft);display:flex;align-items:center;justify-content:center">!</span>
+      <div><b style="font-size:14.5px">Adaptive Scheduler — 0/1</b><div class="muted">Knapsack Optimizer · <b style="color:var(--green)">Active</b></div></div>
+      <span style="margin-left:auto;color:var(--muted)">›</span>
+    </div>
+    <div class="gauge"><div class="semi" id="gaugeSemi"></div><div class="val"><b id="gaugeVal">65%</b><small>Data Saved</small></div></div>
+    <p class="center muted">Data Saved Today: <b id="savedToday" style="color:var(--green-dark)">2.6 GB / 4.0 GB</b></p>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:2px">Priority Queue (0/1 Knapsack Allocation)</h3>
+    <p class="muted" style="margin-bottom:6px">Simulate link degradation — the optimizer maximises community utility per kilobyte (Survey Q1: 80% prioritize livelihood/safety over cultural media).</p>
+    <label style="font-size:11.5px;color:var(--muted);font-weight:700">Available bandwidth: <b id="bwVal" style="color:var(--green-dark)">320 KB</b></label>
+    <input class="slider" type="range" id="bw" min="200" max="1400" step="20" value="320" oninput="runKnapsack()">
+    <div id="queue"></div>
+    <div class="vouch">
+      <div><b style="font-size:12.5px">Voucher Protection Status:</b><div class="muted" id="vouchLabel">ON — Prevent RM15+ / 4GB overages</div></div>
+      <div class="switch" id="vouch" onclick="toggleVoucher()" style="margin-left:auto"></div>
+    </div>
+    <div class="twobtn">
+      <div class="crit">⚠ CRITICAL<br><span style="font-weight:600">Telemetry node sync at 12:00 PM</span></div>
+      <div class="sync">🍃 OFFLINE SYNC<br><span style="font-weight:600">Weather &amp; school cache · 12:00 PM</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= GIS NODE TELEMETRY ================= -->
+<section class="screen" id="telemetry">
+  <div class="backrow"><span onclick="go('home')" style="cursor:pointer">‹</span><b>Bario Connect — GIS Rural Hub</b></div>
+  <div class="mapwrap">
+    <iframe title="Bario Highlands map" loading="lazy" allowfullscreen
+      src="https://www.google.com/maps?q=Bario,+Sarawak,+Malaysia&ll=3.7349572,115.4792784&z=12&output=embed"></iframe>
+    <div class="node_overlay">
+      <svg width="100%" height="100%" viewBox="0 0 400 250" preserveAspectRatio="none">
+        <g stroke="#6de06d" stroke-width="2" opacity=".85">
+          <line x1="185" y1="105" x2="245" y2="85"/><line x1="185" y1="105" x2="150" y2="150"/>
+          <line x1="185" y1="105" x2="235" y2="150"/><line x1="150" y1="150" x2="235" y2="150"/>
+          <line x1="235" y1="150" x2="245" y2="85"/><line x1="235" y1="150" x2="270" y2="180"/>
+        </g>
+        <g stroke="#ffb84e" stroke-width="2" opacity=".8">
+          <line x1="270" y1="180" x2="235" y2="150"/>
+        </g>
+        <circle class="nodedot" cx="185" cy="105" r="6" style="transform:none"/>
+        <circle class="nodedot" cx="245" cy="85" r="6" style="transform:none"/>
+        <circle class="nodedot" cx="150" cy="150" r="6" style="transform:none"/>
+        <circle class="nodedot" cx="235" cy="150" r="6" style="transform:none"/>
+        <circle class="nodedot down" cx="270" cy="180" r="6" style="transform:none"/>
+      </svg>
+      <div class="nodelabel" style="left:46%;top:38%">Bario Tengah Hub</div>
+      <div class="nodelabel" style="left:61%;top:29%">Pa' Lungan Node 04</div>
+      <div class="nodelabel" style="left:37%;top:56%">Bario Asal Node 11</div>
+      <div class="nodelabel" style="left:59%;top:56%">Arur Dalup Node 13</div>
+      <div class="nodelabel" style="left:67%;top:68%">Pa Dalih Node 21</div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>GIS Node Telemetry</h3>
+    <div id="nodes" style="margin-top:8px"></div>
+    <button class="btn btn-soft" onclick="refreshTelemetry()" style="margin-top:6px">🔄 Run lightweight ping cycle (&lt;1 KB)</button>
+  </div>
+  <div class="card">
+    <h3>📣 Advocacy Snapshot</h3>
+    <p class="muted" id="advocacy"></p>
+    <button class="btn btn-soft" onclick="toast('Snapshot exported as low-data text (2 KB) — mock')">Export for Telco / State Govt (text only)</button>
+  </div>
+</section>
+
+<!-- ================= KELABIT LANGUAGE CENTRE ================= -->
+<section class="screen" id="language">
+  <div class="backrow"><span onclick="go('home')" style="cursor:pointer">‹</span><b>Kelabit Language Centre</b></div>
+  <div class="wordcard">
+    <div class="kicker">Word of the Day &amp; Audio</div>
+    <div class="big">
+      <div><b id="wotd">Doo rur</b><div class="phon" id="wotdPhon">[ doh roor ]</div></div>
+      <button class="speaker" onclick="toast('🔊 Playing Elder pronunciation (20 KB, cached)')">🔊</button>
+    </div>
+    <div class="catchip" id="wotdCat">Good morning / Greetings</div>
+    <div class="speakby" onclick="toast('📖 Opening story: usage by Elder Ribuh, Pa\u2019 Lungan')"><span>🎙️</span> Spoken by Auntie Ribuh, Pa' Lungan</div>
+    <div class="speakby" style="margin-top:8px;border-color:var(--line);color:var(--ink)" onclick="toast('🎤 Recording practice — mock (uploaded when connection allows)')"><span>🎤</span> Record your practice / Ask an Elder</div>
+  </div>
+  <div class="card">
+    <h3>Beginner Conversational Kelabit — Level 1</h3>
+    <p class="muted">Greetings · Rice Farming · Family</p>
+    <div class="progress"><i style="width:65%"></i></div>
+    <p class="muted" style="margin-top:4px">Level 6 of 9 · next lesson offline-synced</p>
+  </div>
+  <div class="card">
+    <h3>Traditional Stories &amp; Idioms</h3>
+    <div class="lessonrow" onclick="toast('▶ Playing: Story of Bario Salt Spring (Elder-approved)')"><b>📖 Story of Bario Salt Spring</b><small>Narrated by Uncle Balang · Elder-approved</small></div>
+    <div class="lessonrow" onclick="toast('▶ Playing: Bead-threading idioms')"><b>🧶 Bead-threading idioms</b><small>Community MOOC heritage lesson</small></div>
+    <div class="lessonrow" onclick="toast('Word queued for Youth Proxy review — human-in-the-loop')">
+      <b>➕ Contribute a Word</b>
+      <small>Community-authored · pending review before publishing</small>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 3D HERITAGE TWIN ================= -->
+<section class="screen" id="heritage">
+  <div class="backrow"><span onclick="go('home')" style="cursor:pointer">‹</span><b>3D Heritage Twin — Elders Approved</b></div>
+  <div class="card">
+    <div class="heroscene">
+      <div class="hill" style="left:-20%;top:35%;width:80%;height:70%;background:#5d8a44"></div>
+      <div class="hill" style="left:45%;top:30%;width:75%;height:75%;background:#6fa14e"></div>
+      <div class="hill" style="left:20%;top:52%;width:70%;height:60%;background:#7cae57"></div>
+      <div style="position:absolute;left:18%;top:58%;font-size:22px">🏘️</div>
+      <div style="position:absolute;left:30%;top:62%;font-size:16px">🌾</div>
+      <div style="position:absolute;left:24%;top:72%;font-size:16px">🌾</div>
+      <div style="position:absolute;left:44%;top:74%;font-size:16px">🌾</div>
+      <div style="position:absolute;left:12%;top:20%;font-size:16px">⛰️</div>
+      <div style="position:absolute;left:70%;top:16%;font-size:16px">⛰️</div>
+      <div class="sovcap">Cultural Sovereignty<br>2.6 GB / 4.0 GB</div>
+    </div>
+    <div class="herotoggle">
+      <button class="on" onclick="heroToggle(this,'3D')">3D Terrain</button>
+      <button onclick="heroToggle(this,'2D')">2D Map View</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Heritage Archive</h3>
+    <div class="lessonrow" onclick="toast('Opening: Adan Rice Succession & Paddy Blocks (polygon area only)')"><b>🌾 Adan Rice Succession &amp; Paddy Blocks</b></div>
+    <div class="lessonrow" onclick="toast('Opening: Elder Oral History Archive — approved highlights')"><b>📜 Elder Oral History Archive — Approved</b></div>
+    <div class="lessonrow" onclick="toast('Opening: Traditional Longhouse Architecture Twin')"><b>🏠 Traditional Longhouse Architecture Twin</b></div>
+    <div class="lessonrow" onclick="toast('Sacred Forest Site — restricted. Exact location withheld by Elder Council.')"><b>⚠️ Sacred Forest Site — Restricted Zone</b><small style="color:var(--red)">No GPS pins published · Elder Council custody</small></div>
+  </div>
+  <div class="card">
+    <h3>🛡️ Consent Gate — Live Judgement Rule</h3>
+    <p class="muted">IF exact GPS coords OR no Elder Council consent → block, flag "Needs Consent Review", route to Elder Representative.</p>
+    <input id="hTitle" placeholder="Heritage story title" style="width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px;font-size:13px;margin:6px 0">
+    <select id="hLoc" style="width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px;font-size:13px;margin-bottom:8px">
+      <option value="polygon">Generalized area polygon (allowed)</option>
+      <option value="gps">Exact GPS coordinates (blocked by rule)</option>
+    </select>
+    <label style="font-size:12px;font-weight:700;color:var(--muted)"><input type="checkbox" id="hConsent" style="width:auto;margin-right:6px">Elder Council consent documented?</label>
+    <button class="btn btn-green" style="margin-top:8px" onclick="submitHeritage()">Submit Heritage Item</button>
+    <div id="heritageLog" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<div class="footnote">Tabi Madting · <span onclick="exitApp()">Exit — galen buluh (thank you)</span> · TMU 1083 Group G7 mockup</div>
+</main>
+
+<nav>
+  <button class="active" data-go="home"><span class="ic">🏠</span>Home</button>
+  <button data-go="radio"><span class="ic">📻</span>Radio</button>
+  <button data-go="saver"><span class="ic">📊</span>Scheduler</button>
+  <button data-go="telemetry"><span class="ic">🛰️</span>Telemetry</button>
+  <button data-go="language"><span class="ic">🗣️</span>Language</button>
+  <button data-go="heritage"><span class="ic">🏞️</span>Heritage</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let tips=[], heritage=[];
+
+/* ---- nav ---- */
+function go(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.go===id));
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.go));
+function enterApp(){
+  const n=$('uname').value.trim();
+  if(n) $('welcomeName').textContent='Welcome back, '+n;
+  $('splash').style.display='none';
+}
+function exitApp(){
+  $('splash').style.display='flex';
+  $('splash').querySelector('.sub').textContent='Galen buluh — thank you';
+  $('splash').querySelector('.btn-green').textContent='Return';
+}
+let toastT;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600);}
+
+/* ---- radio ---- */
+function togglePlay(){
+  const paused=$('waveform').classList.toggle('paused');
+  $('playBtn').textContent=paused?'▶':'⏸';
+  toast(paused?'Paused — cached digest available offline':'Streaming Radio Bario Live at 24 kbps…');
+}
+
+/* ---- tips ---- */
+const TIER_KB={1:[180,'Tier 1 · urgent'],2:[90,'Tier 2 · livelihood'],3:[240,'Tier 3 · cultural']};
+function submitTip(){
+  const txt=$('tipText').value.trim()||'Untitled tip';
+  const t=$('tipCat').value,[kb,lab]=TIER_KB[t];
+  tips.push({txt,tier:+t,kb,lab}); $('tipText').value='';
+  renderTips(); runKnapsack(); toast('Tip queued — scheduler will prioritise it next window');
+}
+function renderTips(){
+  $('tipLog').innerHTML=tips.length?tips.map(x=>`<div class="lessonrow" style="padding:8px 10px"><b style="font-size:12px">${x.lab}</b><small>~${x.kb} KB · ${x.txt.slice(0,40)}</small></div>`).join(''):'<p class="muted">No tips yet.</p>';
+}
+
+/* ---- knapsack ---- */
+const UTIL={1:100,2:60,3:25};
+function knapsack(budget,items){
+  const n=items.length,W=Math.floor(budget);
+  const dp=Array.from({length:n+1},()=>new Array(W+1).fill(0));
+  for(let i=1;i<=n;i++)for(let w=0;w<=W;w++){
+    const kb=items[i-1].kb;
+    dp[i][w]=kb<=w?Math.max(dp[i-1][w],dp[i-1][w-kb]+items[i-1].tier*1000+UTIL[items[i-1].tier]):dp[i-1][w];
+  }
+  const chosen=[];let w=W;
+  for(let i=n;i>0;i--)if(dp[i][w]!==dp[i-1][w]){chosen.push(i-1);w-=items[i-1].kb;}
+  return chosen.reverse();
+}
+const DEFAULT_Q=[
+  {txt:'Critical telemetry — Pa Dalih node sync',tier:1,kb:180,lab:'Critical Telemetry'},
+  {txt:'Radio Bario stream (24 kbps)',tier:2,kb:90,lab:'Radio Stream'},
+  {txt:'Elder & youth voice messages',tier:2,kb:110,lab:'Local Voice Messages'},
+  {txt:'Scheduled offline sync (weather, school)',tier:3,kb:240,lab:'Scheduled Offline Sync'},
+];
+const BARCLASS={1:'b-green',2:'b-blue',3:'b-gold'};
+function runKnapsack(){
+  const budget=+$('bw').value; $('bwVal').textContent=budget+' KB';
+  const q=tips.length?[...DEFAULT_Q,...tips]:DEFAULT_Q;
+  const chosen=knapsack(budget,q);
+  $('queue').innerHTML=q.map((x,i)=>{
+    const pick=chosen.includes(i);
+    const pct=Math.max(pick?Math.round(x.kb/budget*100):12,14);
+    return `<div class="pbar ${pick?BARCLASS[x.tier]:''}"><i style="width:${pick?pct:12}%;${pick?'':'background:#c9c2b0;color:#7d8a72'}">${pick?x.lab:x.lab+' (deferred)'}</i><span>~${x.kb} KB</span></div>`;
+  }).join('');
+  const used=chosen.reduce((s,i)=>s+q[i].kb,0), total=q.reduce((s,i)=>s+i.kb,0);
+  const pctSave=Math.max(0,Math.min(90,Math.round((total-used)/total*100)||0));
+  $('gaugeVal').textContent=pctSave+'%'; $('gaugeSemi').style.background=`conic-gradient(from 270deg at 50% 100%,var(--green) 0 ${pctSave}%,#e4ddcb ${pctSave}% 100%)`;
+  $('savedToday').textContent=(used/1000).toFixed(1)+' GB / 4.0 GB';
+  const pill=$('netpill');
+  if(budget<400){pill.className='pill off';pill.innerHTML='<span class="dot"></span> Degraded Link · Data Saver (12 kbps)';$('netIco').textContent='📵';}
+  else{pill.className='pill on';pill.innerHTML='<span class="dot"></span> Online Full Mode · Low Data (24 kbps)';$('netIco').textContent='📶';}
+}
+let vouchOn=true;
+function toggleVoucher(){
+  vouchOn=!vouchOn;$('vouch').classList.toggle('off',!vouchOn);
+  $('vouchLabel').textContent=vouchOn?'ON — Prevent RM15+ / 4GB overages':'OFF — voucher spend may exceed 4 GB';
+  toast(vouchOn?'Voucher protection enabled':'Voucher protection disabled — prepad spend unguarded');
+}
+
+/* ---- telemetry ---- */
+const NODES=[
+  {n:'Radio 01 · Telecentre Hub (Bario Tengah)',kbps:420,up:96,stat:'ok'},
+  {n:'Node 11 · Bario Asal',kbps:210,up:88,stat:'ok'},
+  {n:'Node 04 · Pa\u2019 Lungan',kbps:130,up:79,stat:'warn'},
+  {n:'Node 13 · Arur Dalup',kbps:95,up:74,stat:'warn'},
+  {n:'Node 21 · Pa Dalih',kbps:38,up:52,stat:'down'},
+];
+function renderTelemetry(){
+  $('nodes').innerHTML=NODES.map(nd=>{
+    const wave=Array.from({length:18},()=>`<span style="height:${nd.stat==='down'?15+Math.random()*15:25+Math.random()*70}%"></span>`).join('');
+    const st=nd.stat==='ok'?'· Active':nd.stat==='warn'?'· Degraded':'· CRITICAL';
+    return `<div class="nrow ${nd.stat==='down'?'down':''}"><div class="top"><span><b style="font-size:13px">${nd.n}</b><br><small class="muted">${nd.kbps} Mbps-equiv throughput · uptime ${nd.up}%</small></span><span class="stat ${nd.stat}">${st}</span></div><div class="wave">${wave}</div></div>`;
+  }).join('');
+  const avg=Math.round(NODES.reduce((s,n)=>s+n.kbps,0)/NODES.length);
+  $('advocacy').textContent=`30-day mean node throughput: ${avg} kbps; 1 of 5 nodes critical (Pa Dalih, ${NODES[4].up}% uptime). Community-perceived reliability averaged 5.8/10 (survey n=10). Supports a formal bandwidth-upgrade request to telecom providers and the Sarawak State Government.`;
+}
+function refreshTelemetry(){
+  NODES.forEach(n=>{n.kbps=Math.max(35,Math.round(n.kbps*(0.92+Math.random()*0.18)));});
+  renderTelemetry(); toast('Ping cycle complete — telemetry updated (<1 KB sent)');
+}
+
+/* ---- heritage ---- */
+function heroToggle(btn,mode){
+  btn.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  toast(mode==='3D'?'3D terrain twin (lightweight mesh, 1.2 MB cached)':'2D map view — generalized polygons only');
+}
+function submitHeritage(){
+  const title=$('hTitle').value.trim()||'Untitled heritage item';
+  const gps=$('hLoc').value==='gps', consent=$('hConsent').checked;
+  const blocked=gps||!consent;
+  heritage.push({title,blocked,gps});
+  $('hTitle').value='';$('hConsent').checked=false;
+  renderHeritage();
+  toast(blocked?'⛔ Blocked — "Needs Consent Review" → routed to Elder Representative':'✅ Published to heritage map as generalized polygon entry');
+}
+function renderHeritage(){
+  $('heritageLog').innerHTML=heritage.length?heritage.map(h=>`
+    <div class="lessonrow" style="border-left:4px solid ${h.blocked?'var(--red)':'var(--green)'}"><b>${h.title}</b> <span style="font-size:9.5px;font-weight:800;color:#fff;background:${h.blocked?'var(--red)':'var(--green)'};padding:2px 7px;border-radius:8px">${h.blocked?'NEEDS CONSENT REVIEW':'PUBLISHED'}</span><small>${h.blocked?(h.gps?'Exact GPS on cultural site — blocked by deterministic rule.':'No documented Elder consent — routed for cultural review.'):'Passed gate: polygon-only location + Elder consent.'}</small></div>`).join('')
+    :'<p class="muted">No submissions yet — try both paths to see the rule fire.</p>';
+}
+
+/* ---- init ---- */
+renderTips(); runKnapsack(); renderTelemetry(); renderHeritage();
+</script>
+</body>
+</html>
